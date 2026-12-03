@@ -68,15 +68,13 @@ jobs:
           grep "ARG TOR_VERSION" Dockerfile
 
       - name: Create signed Dockerfile commit
-        id: dockerfile_pr
+        id: dockerfile_commit
         if: steps.check.outputs.update_needed == 'true'
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           add-paths: Dockerfile
           commit-message: "chore: update Dockerfile to Tor ${{ steps.tor.outputs.version }}"
-          title: "chore: update Tor to ${{ steps.tor.outputs.version }}"
-          base: ${{ github.event.repository.default_branch }}
           branch: update/tor-${{ steps.tor.outputs.version }}
           sign-commits: true
 
@@ -99,66 +97,67 @@ jobs:
 
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout PR branch before updating README
+      - name: Checkout update branch
         if: steps.check.outputs.update_needed == 'true'
         env:
           TOR_VERSION: ${{ steps.tor.outputs.version }}
         run: |
-          set -euo pipefail
-          BRANCH="update/tor-${TOR_VERSION}"
-          git checkout --force -B "$BRANCH" "origin/$BRANCH"
-          
+          git fetch origin "refs/heads/update/tor-${TOR_VERSION}:refs/remotes/origin/update/tor-${TOR_VERSION}"
+          git checkout --force -B \
+            "update/tor-${TOR_VERSION}" \
+            "origin/update/tor-${TOR_VERSION}"
+                      
       - name: Update README.md
         if: steps.check.outputs.update_needed == 'true'
         env:
           TOR_VERSION: ${{ steps.tor.outputs.version }}
-          DOCKERFILE_COMMIT: ${{ steps.dockerfile_sha.outputs.sha }}
+          DOCKERFILE_COMMIT: ${{ steps.dockerfile_commit.outputs.commit }}
         run: |
           python3 - <<'PY'
           import os
           from pathlib import Path
-
+      
           path = Path("README.md")
           content = path.read_text()
           lines = content.splitlines(keepends=True)
-
+      
           begin_marker = "<!-- BEGIN VERSION -->"
           end_marker = "<!-- END VERSION -->"
           begin = [i for i, line in enumerate(lines) if line.strip() == begin_marker]
           end = [i for i, line in enumerate(lines) if line.strip() == end_marker]
-
+      
           if len(begin) != 1 or len(end) != 1 or begin[0] >= end[0]:
               raise SystemExit("Expected exactly one ordered VERSION marker pair")
-
+      
+          dockerfile_commit = os.environ["DOCKERFILE_COMMIT"]
+          if not dockerfile_commit:
+              raise SystemExit("Dockerfile commit SHA is missing")
+      
           replacement = (
               f"- [`latest`, `{os.environ['TOR_VERSION']}`]"
               f"(https://github.com/svengo/docker-tor/blob/"
-              f"{os.environ['DOCKERFILE_COMMIT']}/Dockerfile)\n"
+              f"{dockerfile_commit}/Dockerfile)\n"
           )
           lines[begin[0] + 1:end[0]] = [replacement]
           path.write_text("".join(lines))
           PY
-
+    
       - name: Create Pull Request
         if: steps.check.outputs.update_needed == 'true'
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          add-paths: |
-            Dockerfile
-            README.md
+          add-paths: README.md
           commit-message: "docs: update README to Tor ${{ steps.tor.outputs.version }}"
           title: "chore: update Tor to ${{ steps.tor.outputs.version }}"
           body: |
             Automated update from [Tor GitLab tag](https://gitlab.torproject.org/tpo/core/tor/-/tags/tor-${{ steps.tor.outputs.version }})
-
+      
             **Changes:**
             - Updated `TOR_VERSION` to `${{ steps.tor.outputs.version }}` in Dockerfile
             - Updated version references in README.md
             - Linked the README entry to the exact Dockerfile commit:
-              https://github.com/svengo/docker-tor/blob/${{ steps.dockerfile_sha.outputs.sha }}/Dockerfile
-
-            Please verify the release and test the build before merging.
+              https://github.com/svengo/docker-tor/blob/${{ steps.dockerfile_commit.outputs.commit }}/Dockerfile
           base: ${{ github.event.repository.default_branch }}
           branch: update/tor-${{ steps.tor.outputs.version }}
           labels: |
