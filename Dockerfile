@@ -1,4 +1,4 @@
-FROM alpine:3.24.4
+FROM alpine:3.25
 
 # Build-time variables
 ARG TOR_VERSION=0.4.9.17
