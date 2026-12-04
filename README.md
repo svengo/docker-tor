@@ -33,7 +33,7 @@ Simple Docker container to run a Tor node.
 The Docker images are tagged with the precise Tor version number. Only the current Tor release (aliased as `latest`) is supported. No other versions are guaranteed to be stable or secure.
 
 <!-- BEGIN VERSION -->
-- [`latest`, `0.4.9.17`](https://github.com/svengo/docker-tor/blob/6276e9a0f6e4827995962aca354a8712e4f28b0f/Dockerfile)
+- [`latest`, `0.4.9.18`](https://github.com/svengo/docker-tor/blob/8ab9640b0bd4f135118642462d0305445c27e84b/Dockerfile)
 <!-- END VERSION -->
 
 ## How to use this image
