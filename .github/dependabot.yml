@@ -9,6 +9,8 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "daily"
+    cooldown:
+      default-days: 0
 
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: "github-actions"
